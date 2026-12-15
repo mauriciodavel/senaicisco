@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Mapas curriculares SENAI × Cisco</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header>
+      <div>
+        <span class="eyebrow">SENAI × CISCO NETWORKING ACADEMY</span>
+        <h1 id="page-title">Mapas curriculares</h1>
+        <p id="summary">Carregando mapas…</p>
+      </div>
+      <nav>
+        <label class="map-picker"
+          >Mapa curricular<select id="map-select"></select></label
+        ><button id="ppc" hidden>Visualizar PPC</button
+        ><button id="login">Administração</button
+        ><button id="logout" hidden>Sair</button>
+      </nav>
+    </header>
+    <section class="toolbar">
+      <button id="expand">Expandir tudo</button
+      ><button id="collapse">Recolher tudo</button
+      ><button id="minus" aria-label="Diminuir zoom">−</button
+      ><button id="plus" aria-label="Aumentar zoom">+</button
+      ><span id="zoom">100%</span><span class="spacer"></span>
+      <div id="admin-actions" hidden>
+        <button id="new-map">Novo curso</button
+        ><button id="edit-map">Editar curso</button
+        ><button id="save" class="primary">Salvar no banco</button
+        ><button id="delete-map" class="danger">Excluir curso</button>
+      </div>
+    </section>
+    <main id="viewport">
+      <div id="empty" hidden>
+        <h2>Nenhum mapa cadastrado</h2>
+        <p>Entre na administração para criar o primeiro curso.</p>
+      </div>
+      <div id="canvas">
+        <svg id="lines"></svg>
+        <div id="tree"></div>
+      </div>
+    </main>
+    <footer>
+      Selecione um nó para expandir ou recolher. Os mapas públicos são somente
+      para consulta.
+    </footer>
+    <div id="backdrop"></div>
+    <aside id="editor" class="panel" role="dialog" aria-modal="true">
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow">ADMINISTRAÇÃO</span>
+          <h2 id="editor-title"></h2>
+        </div>
+        <button class="close" aria-label="Fechar">✕</button>
+      </div>
+      <form id="edit-form">
+        <label>Nome<input id="field-name" required /></label
+        ><label class="root-field"
+          >Instituição<input id="field-institution" /></label
+        ><label class="hours-field"
+          >Carga horária<input
+            id="field-hours"
+            type="number"
+            min="0"
+            step=".5" /></label
+        ><label class="course-field"
+          >Aderência<select id="field-level">
+            <option>Alta</option>
+            <option>Complementar</option>
+            <option>Sem vínculo</option>
+          </select></label
+        ><label class="course-field"
+          >Descrição<textarea id="field-description"></textarea></label
+        ><label class="course-field"
+          >Hyperlink<input
+            id="field-url"
+            type="url"
+            placeholder="https://..." /></label
+        ><label class="root-field"
+          >PPC em PDF (máximo 3 MB)<input
+            id="field-ppc"
+            type="file"
+            accept="application/pdf" /><small id="ppc-status"></small
+        ></label>
+        <div class="actions">
+          <button class="primary">Aplicar</button
+          ><button type="button" id="delete-item" class="danger">
+            Excluir elemento
+          </button>
+        </div>
+      </form>
+      <section id="add-section">
+        <h3 id="add-title"></h3>
+        <button id="add-child"></button>
+      </section>
+    </aside>
+    <section id="login-dialog" class="modal" role="dialog" aria-modal="true">
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow">ACESSO RESTRITO</span>
+          <h2>Administração</h2>
+        </div>
+        <button class="close" aria-label="Fechar">✕</button>
+      </div>
+      <form id="login-form">
+        <label
+          >Usuário<input
+            id="login-user"
+            autocomplete="username"
+            required /></label
+        ><label
+          >Senha<input
+            id="login-password"
+            type="password"
+            autocomplete="current-password"
+            required
+        /></label>
+        <p id="login-error" class="error"></p>
+        <button class="primary wide">Entrar</button>
+      </form>
+    </section>
+    <div id="toast" role="status"></div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

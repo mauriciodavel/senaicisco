@@ -1,0 +1,931 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Mapa curricular SENAI × Cisco</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f7f8fc;
+        color: #25324a;
+        font: 15px system-ui;
+      }
+      body.lock {
+        overflow: hidden;
+      }
+      header,
+      footer {
+        padding: 20px 28px;
+        background: #fff;
+      }
+      header {
+        border-bottom: 1px solid #dce1eb;
+      }
+      h1 {
+        font-size: 23px;
+        margin: 0 0 8px;
+      }
+      p {
+        margin: 6px 0;
+        line-height: 1.5;
+      }
+      button,
+      input,
+      select,
+      textarea,
+      a {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+        border: 1px solid #c5cddd;
+        background: #fff;
+        border-radius: 9px;
+        padding: 9px 13px;
+        color: inherit;
+      }
+      button:hover {
+        filter: brightness(0.96);
+      }
+      button.primary {
+        background: #315da8;
+        border-color: #315da8;
+        color: #fff;
+      }
+      .danger {
+        color: #a51d2d !important;
+        border-color: #efb9c0 !important;
+      }
+      nav {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: 14px;
+      }
+      .spacer {
+        flex: 1;
+      }
+      #viewport {
+        height: 68vh;
+        overflow: auto;
+        cursor: grab;
+        background-image: radial-gradient(#d5dbe7 1px, transparent 1px);
+        background-size: 20px 20px;
+      }
+      #canvas {
+        position: relative;
+        min-width: max-content;
+        padding: 48px;
+        transform-origin: top left;
+      }
+      #tree,
+      .branch {
+        display: flex;
+        align-items: center;
+        width: max-content;
+      }
+      .branch {
+        gap: 48px;
+      }
+      .children {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+      .node {
+        position: relative;
+        width: 255px;
+        border-radius: 15px;
+        padding: 14px 16px;
+        border: 1px solid #bfcbe1;
+        background: #fff;
+        box-shadow: 0 3px 9px #24345512;
+        text-align: left;
+        white-space: normal;
+      }
+      .node.root {
+        background: #263d69;
+        color: #fff;
+        width: 240px;
+      }
+      .module,
+      .uc {
+        background: var(--tint);
+        border-color: var(--edge);
+      }
+      .course {
+        width: 300px;
+        border-left: 5px solid var(--edge);
+      }
+      .node strong {
+        display: block;
+        padding-right: 20px;
+      }
+      .meta {
+        font-size: 12px;
+        opacity: 0.8;
+        margin-top: 6px;
+      }
+      .course p,
+      .course a {
+        font-size: 13px;
+      }
+      .course a {
+        display: inline-block;
+        color: #164e9a;
+        margin-top: 6px;
+      }
+      .gap {
+        border-style: dashed;
+        color: #667085;
+      }
+      .toggle {
+        float: right;
+        font-weight: bold;
+      }
+      .edit-node {
+        position: absolute;
+        right: 7px;
+        top: 7px;
+        padding: 3px 6px;
+        border: 0;
+        border-radius: 6px;
+        background: #ffffffd9;
+        color: #25324a;
+        opacity: 0;
+      }
+      .node:hover .edit-node,
+      .edit-node:focus {
+        opacity: 1;
+      }
+      svg {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        overflow: visible;
+      }
+      footer {
+        font-size: 13px;
+      }
+      a {
+        color: #164e9a;
+      }
+      #backdrop {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        background: #15213e80;
+      }
+      #backdrop.open {
+        display: block;
+      }
+      #editor {
+        position: fixed;
+        z-index: 11;
+        top: 0;
+        right: 0;
+        width: min(460px, 100%);
+        height: 100%;
+        padding: 24px;
+        overflow: auto;
+        background: #fff;
+        box-shadow: -8px 0 30px #15213e30;
+        transform: translateX(105%);
+        transition: 0.2s;
+      }
+      #editor.open {
+        transform: none;
+      }
+      .editor-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 18px;
+      }
+      .editor-head h2 {
+        flex: 1;
+        margin: 0;
+        font-size: 20px;
+      }
+      .field {
+        display: block;
+        margin: 15px 0;
+      }
+      .field span {
+        display: block;
+        font-weight: 650;
+        font-size: 13px;
+        margin-bottom: 6px;
+      }
+      .field input,
+      .field select,
+      .field textarea {
+        width: 100%;
+        border: 1px solid #b9c3d6;
+        border-radius: 8px;
+        padding: 10px 11px;
+        color: inherit;
+        background: #fff;
+      }
+      .field textarea {
+        min-height: 90px;
+        resize: vertical;
+      }
+      .actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .add-section {
+        margin-top: 24px;
+        padding-top: 20px;
+        border-top: 1px solid #e0e4ec;
+      }
+      .add-section h3 {
+        font-size: 15px;
+      }
+      .hint {
+        color: #667085;
+        font-size: 12px;
+      }
+      #toast {
+        position: fixed;
+        z-index: 20;
+        left: 50%;
+        bottom: 24px;
+        translate: -50%;
+        padding: 10px 16px;
+        border-radius: 9px;
+        background: #1e2f50;
+        color: #fff;
+        opacity: 0;
+        pointer-events: none;
+        transition: 0.2s;
+      }
+      #toast.show {
+        opacity: 1;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 600px) {
+        header,
+        footer {
+          padding: 15px;
+        }
+        #canvas {
+          padding: 20px;
+        }
+        .spacer {
+          display: none;
+        }
+        .edit-node {
+          opacity: 1;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Mapa mental · SENAI × Cisco Networking Academy</h1>
+      <p id="summary"></p>
+      <p>Selecione um nó para expandir ou recolher. Use o lápis para editar.</p>
+      <nav>
+        <button id="expand">Expandir tudo</button
+        ><button id="collapse">Recolher tudo</button
+        ><button id="minus" aria-label="Diminuir zoom">−</button
+        ><button id="plus" aria-label="Aumentar zoom">+</button
+        ><button id="reset">100%</button><span id="z"></span
+        ><span class="spacer"></span><button id="export">Exportar dados</button
+        ><button id="import">Importar dados</button
+        ><input id="file" type="file" accept="application/json" hidden /><button
+          id="edit-map"
+          class="primary"
+        >
+          Editar mapa
+        </button>
+      </nav>
+    </header>
+    <main id="viewport">
+      <div id="canvas">
+        <svg id="lines"></svg>
+        <div id="tree"></div>
+      </div>
+    </main>
+    <footer>
+      <p>
+        <b>Critério:</b> alta = correspondência substancial de conteúdos;
+        complementar = cobertura parcial. Não implica equivalência curricular.
+      </p>
+      <p>
+        Fontes: PPC SENAI/ES – Assistente de Análise de Dados (2025) e
+        <a
+          target="_blank"
+          rel="noopener"
+          href="https://www.netacad.com/catalogs/learn"
+          >catálogo Cisco Networking Academy</a
+        >.
+      </p>
+    </footer>
+    <div id="backdrop"></div>
+    <aside
+      id="editor"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="editor-title"
+    >
+      <div class="editor-head">
+        <h2 id="editor-title"></h2>
+        <button id="close" aria-label="Fechar">✕</button>
+      </div>
+      <form id="form">
+        <label class="field"
+          ><span>Nome</span><input id="name" required /></label
+        ><label class="field hours"
+          ><span>Carga horária (horas)</span
+          ><input id="hours" type="number" min="0" step=".5" /></label
+        ><label class="field course"
+          ><span>Aderência</span
+          ><select id="level">
+            <option>Alta</option>
+            <option>Complementar</option>
+            <option>Sem vínculo</option>
+          </select></label
+        ><label class="field course"
+          ><span>Descrição da correlação</span
+          ><textarea id="description"></textarea></label
+        ><label class="field course"
+          ><span>Hyperlink do curso</span
+          ><input id="url" type="url" placeholder="https://..."
+        /></label>
+        <div class="actions">
+          <button class="primary">Salvar alterações</button
+          ><button type="button" id="delete" class="danger">Excluir</button>
+        </div>
+      </form>
+      <section class="add-section" id="add-section">
+        <h3 id="add-title"></h3>
+        <button id="add" type="button"></button>
+        <p class="hint">
+          O novo elemento será criado dentro deste item da hierarquia.
+        </p>
+      </section>
+    </aside>
+    <div id="toast" role="status"></div>
+    <script>
+      const KEY = "mapa-curricular-senai-cisco-v2";
+      const initial = {
+        name: "Assistente de Análise de Dados",
+        hours: 800,
+        institution: "SENAI/ES",
+        modules: [
+          {
+            name: "Educação para o Mundo do Trabalho",
+            units: [
+              {
+                name: "Fundamentos Comunicação e Informação",
+                hours: 20,
+                courses: [],
+              },
+              {
+                name: "Relações Socioprofissionais, Cidadania e Ética",
+                hours: 20,
+                courses: [],
+              },
+              { name: "Saúde e Segurança do Trabalho", hours: 20, courses: [] },
+              {
+                name: "Planejamento e Organização do Trabalho",
+                hours: 20,
+                courses: [],
+              },
+              {
+                name: "Raciocínio Lógico e Análise de Dados",
+                hours: 20,
+                courses: [
+                  {
+                    name: "Python Essentials 1",
+                    hours: 30,
+                    level: "Complementar",
+                    description: "Raciocínio algorítmico e operações lógicas.",
+                    url: "https://www.netacad.com/courses/python-essentials-1?courseLang=pt-BR",
+                  },
+                ],
+              },
+              {
+                name: "Transformação Digital no Setor Industrial",
+                hours: 20,
+                courses: [
+                  {
+                    name: "Introdução à IoT e à Transformação Digital",
+                    hours: 6,
+                    level: "Alta",
+                    description:
+                      "Digitalização, IoT e transformação de processos.",
+                    url: "https://www.netacad.com/courses/introduction-to-iot?courseLang=pt-BR",
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            name: "Básico",
+            units: [
+              {
+                name: "Criatividade e Ideação em Projetos de Inovação",
+                hours: 16,
+                courses: [
+                  {
+                    name: "Descobrindo o Empreendedorismo",
+                    hours: 20,
+                    level: "Complementar",
+                    description:
+                      "Oportunidades de negócio e proposta de valor.",
+                    url: "https://www.netacad.com/courses/discovering-entrepreneurship?courseLang=pt-BR&version=1.0",
+                  },
+                ],
+              },
+              {
+                name: "Modelagem de Projetos de Inovação",
+                hours: 20,
+                courses: [
+                  {
+                    name: "Descobrindo o Empreendedorismo",
+                    hours: 20,
+                    level: "Complementar",
+                    description:
+                      "Oportunidades de negócio e proposta de valor.",
+                    url: "https://www.netacad.com/courses/discovering-entrepreneurship?courseLang=pt-BR&version=1.0",
+                  },
+                ],
+              },
+              { name: "Fundamentos de Estatística", hours: 60, courses: [] },
+              {
+                name: "Introdução à Programação",
+                hours: 80,
+                courses: [
+                  {
+                    name: "Python Essentials 1",
+                    hours: 30,
+                    level: "Alta",
+                    description:
+                      "Fundamentos de Python, variáveis, condições, laços e funções.",
+                    url: "https://www.netacad.com/courses/python-essentials-1?courseLang=pt-BR",
+                  },
+                ],
+              },
+              { name: "Fundamentos de Banco de Dados", hours: 40, courses: [] },
+              {
+                name: "Introdução à Inteligência Artificial",
+                hours: 60,
+                courses: [],
+              },
+            ],
+          },
+          {
+            name: "Específico I",
+            units: [
+              {
+                name: "Prototipagem de Negócios Inovadores",
+                hours: 24,
+                courses: [
+                  {
+                    name: "Descobrindo o Empreendedorismo",
+                    hours: 20,
+                    level: "Complementar",
+                    description:
+                      "Oportunidades de negócio e proposta de valor.",
+                    url: "https://www.netacad.com/courses/discovering-entrepreneurship?courseLang=pt-BR&version=1.0",
+                  },
+                ],
+              },
+              { name: "Mineração de dados", hours: 80, courses: [] },
+              {
+                name: "Conceitos de Big Data e Segurança da Informação",
+                hours: 80,
+                courses: [
+                  {
+                    name: "Introdução à Cibersegurança",
+                    hours: 6,
+                    level: "Complementar",
+                    description:
+                      "Ameaças, proteção de dados e segurança da informação.",
+                    url: "https://www.netacad.com/courses/introduction-to-cybersecurity?courseLang=pt-BR",
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            name: "Específico II",
+            units: [
+              {
+                name: "Implementação de Negócios Inovadores",
+                hours: 20,
+                courses: [
+                  {
+                    name: "Descobrindo o Empreendedorismo",
+                    hours: 20,
+                    level: "Complementar",
+                    description:
+                      "Oportunidades de negócio e proposta de valor.",
+                    url: "https://www.netacad.com/courses/discovering-entrepreneurship?courseLang=pt-BR&version=1.0",
+                  },
+                ],
+              },
+              {
+                name: "Linguagem de Programação",
+                hours: 120,
+                courses: [
+                  {
+                    name: "Python Essentials 1",
+                    hours: 30,
+                    level: "Complementar",
+                    description:
+                      "Revisão dos fundamentos; não cobre programação avançada.",
+                    url: "https://www.netacad.com/courses/python-essentials-1?courseLang=pt-BR",
+                  },
+                ],
+              },
+              { name: "Visualização de Dados", hours: 80, courses: [] },
+            ],
+          },
+        ],
+      };
+      const colors = [
+          ["#e4edff", "#7697d4"],
+          ["#e6f5ed", "#75ac8b"],
+          ["#fff0df", "#d9a269"],
+          ["#f0e8ff", "#aa91d2"],
+          ["#ffe8ee", "#ca8294"],
+          ["#e4f6f7", "#70aeb2"],
+        ],
+        clone = (x) => JSON.parse(JSON.stringify(x));
+      function valid(x) {
+        return (
+          x &&
+          typeof x.name === "string" &&
+          Array.isArray(x.modules) &&
+          x.modules.every((m) => Array.isArray(m.units))
+        );
+      }
+      function load() {
+        try {
+          const x = JSON.parse(localStorage.getItem(KEY));
+          return valid(x) ? x : clone(initial);
+        } catch {
+          return clone(initial);
+        }
+      }
+      let data = load(),
+        expanded = new Set(["r"]),
+        scale = 1,
+        editing = null;
+      const $ = (s) => document.querySelector(s),
+        tree = $("#tree"),
+        canvas = $("#canvas"),
+        vp = $("#viewport");
+      const safe = (v = "") => {
+          const d = document.createElement("div");
+          d.textContent = v;
+          return d.innerHTML;
+        },
+        style = (i) => {
+          const c = colors[i % colors.length];
+          return `--tint:${c[0]};--edge:${c[1]}`;
+        },
+        id = (p) =>
+          p.type === "root"
+            ? "r"
+            : p.type === "module"
+              ? `m${p.mi}`
+              : p.type === "unit"
+                ? `u${p.mi}-${p.ui}`
+                : `c${p.mi}-${p.ui}-${p.ci}`;
+      function editButton(node, path) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "edit-node";
+        b.title = "Editar";
+        b.textContent = "✎";
+        b.onclick = (e) => {
+          e.stopPropagation();
+          openEditor(path);
+        };
+        node.append(b);
+      }
+      function branch(path, title, meta, cls, children, css = "") {
+        const key = id(path),
+          b = document.createElement("div"),
+          n = document.createElement("button");
+        b.className = "branch";
+        b.style.cssText = css;
+        n.className = "node " + cls;
+        n.innerHTML = `<span class="toggle">${expanded.has(key) ? "−" : "+"}</span><strong>${safe(title)}</strong><div class="meta">${safe(meta)}</div>`;
+        n.onclick = () => {
+          expanded.has(key) ? expanded.delete(key) : expanded.add(key);
+          draw();
+        };
+        editButton(n, path);
+        b.append(n);
+        if (expanded.has(key)) {
+          const c = document.createElement("div");
+          c.className = "children";
+          children().forEach((x) => c.append(x));
+          b.append(c);
+        }
+        return b;
+      }
+      function course(c, path, mi) {
+        const n = document.createElement("div");
+        n.className = "node course";
+        n.style.cssText = style(mi);
+        n.innerHTML = `<strong>${safe(c.name)}</strong><div class="meta">${safe(c.level || "Complementar")} aderência${c.hours ? ` · ${safe(c.hours)} h` : ""} · PT-BR</div><p>${safe(c.description || "")}</p>${c.url ? `<a target="_blank" rel="noopener" href="${safe(c.url)}">Informações do curso ↗</a>` : ""}`;
+        editButton(n, path);
+        return n;
+      }
+      function draw() {
+        const units = data.modules.reduce((s, m) => s + m.units.length, 0),
+          calculated = data.modules.reduce(
+            (s, m) => s + m.units.reduce((a, u) => a + Number(u.hours || 0), 0),
+            0,
+          );
+        $("#summary").textContent =
+          `${data.name} • ${data.hours || calculated} h • ${data.modules.length} módulos • ${units} unidades curriculares`;
+        tree.replaceChildren(
+          branch(
+            { type: "root" },
+            data.name,
+            `${data.hours || calculated} horas · ${data.institution || ""}`,
+            "root",
+            () =>
+              data.modules.map((m, mi) =>
+                branch(
+                  { type: "module", mi },
+                  m.name,
+                  `${m.units.reduce((s, u) => s + Number(u.hours || 0), 0)} horas · ${m.units.length} UCs`,
+                  "module",
+                  () =>
+                    m.units.map((u, ui) =>
+                      branch(
+                        { type: "unit", mi, ui },
+                        u.name,
+                        `${u.hours || 0} h · ${u.courses.length} curso(s)`,
+                        "uc",
+                        () =>
+                          u.courses.length
+                            ? u.courses.map((c, ci) =>
+                                course(c, { type: "course", mi, ui, ci }, mi),
+                              )
+                            : [
+                                Object.assign(document.createElement("div"), {
+                                  className: "node gap",
+                                  textContent:
+                                    "Sem curso Cisco correlacionado.",
+                                }),
+                              ],
+                        style(mi),
+                      ),
+                    ),
+                  style(mi),
+                ),
+              ),
+          ),
+        );
+        canvas.style.zoom = scale;
+        $("#z").textContent = Math.round(scale * 100) + "%";
+        requestAnimationFrame(lines);
+      }
+      function lines() {
+        const svg = $("#lines"),
+          r = canvas.getBoundingClientRect();
+        svg.setAttribute("width", canvas.scrollWidth);
+        svg.setAttribute("height", canvas.scrollHeight);
+        svg.replaceChildren();
+        tree.querySelectorAll(".branch").forEach((b) => {
+          const a = b.firstElementChild.getBoundingClientRect(),
+            cs = b.children[1];
+          if (!cs) return;
+          for (const ch of cs.children) {
+            const q = (
+                ch.classList.contains("branch") ? ch.firstElementChild : ch
+              ).getBoundingClientRect(),
+              x = (a.right - r.left) / scale,
+              y = (a.top + a.height / 2 - r.top) / scale,
+              X = (q.left - r.left) / scale,
+              Y = (q.top + q.height / 2 - r.top) / scale,
+              p = document.createElementNS(
+                "http://www.w3.org/2000/svg",
+                "path",
+              );
+            p.setAttribute(
+              "d",
+              `M${x} ${y} C${(x + X) / 2} ${y},${(x + X) / 2} ${Y},${X} ${Y}`,
+            );
+            p.setAttribute("stroke", "#a3aec4");
+            p.setAttribute("stroke-width", "1.7");
+            p.setAttribute("fill", "none");
+            svg.append(p);
+          }
+        });
+      }
+      function item(p) {
+        if (p.type === "root") return data;
+        const m = data.modules[p.mi];
+        if (p.type === "module") return m;
+        const u = m.units[p.ui];
+        return p.type === "unit" ? u : u.courses[p.ci];
+      }
+      function openEditor(p) {
+        editing = { ...p };
+        const x = item(p),
+          isCourse = p.type === "course",
+          hasHours = p.type !== "module";
+        $("#editor-title").textContent =
+          "Editar " +
+          {
+            root: "mapa",
+            module: "módulo",
+            unit: "unidade curricular",
+            course: "curso Cisco",
+          }[p.type];
+        $("#name").value = x.name || "";
+        $("#hours").value = x.hours ?? "";
+        $("#level").value = x.level || "Complementar";
+        $("#description").value = x.description || "";
+        $("#url").value = x.url || "";
+        $(".hours").hidden = !hasHours;
+        document.querySelectorAll(".course").forEach((e) => {
+          if (e.closest("#editor")) e.hidden = !isCourse;
+        });
+        $("#delete").hidden = p.type === "root";
+        const labels = {
+          root: ["Adicionar módulo", "Novo módulo"],
+          module: ["Adicionar unidade curricular", "Nova unidade curricular"],
+          unit: ["Adicionar curso Cisco", "Novo curso Cisco"],
+        }[p.type];
+        $("#add-section").hidden = !labels;
+        if (labels) {
+          $("#add-title").textContent = labels[0];
+          $("#add").textContent = labels[1];
+        }
+        $("#backdrop").classList.add("open");
+        $("#editor").classList.add("open");
+        document.body.classList.add("lock");
+        setTimeout(() => $("#name").focus(), 50);
+      }
+      function close() {
+        editing = null;
+        $("#backdrop").classList.remove("open");
+        $("#editor").classList.remove("open");
+        document.body.classList.remove("lock");
+      }
+      function notify(msg) {
+        const t = $("#toast");
+        t.textContent = msg;
+        t.classList.add("show");
+        clearTimeout(notify.timer);
+        notify.timer = setTimeout(() => t.classList.remove("show"), 1800);
+      }
+      function persist(msg) {
+        localStorage.setItem(KEY, JSON.stringify(data));
+        draw();
+        notify(msg);
+      }
+      $("#form").onsubmit = (e) => {
+        e.preventDefault();
+        if (!editing) return;
+        const x = item(editing);
+        x.name = $("#name").value.trim();
+        if (editing.type !== "module") x.hours = Number($("#hours").value) || 0;
+        if (editing.type === "course") {
+          x.level = $("#level").value;
+          x.description = $("#description").value.trim();
+          x.url = $("#url").value.trim();
+        }
+        persist("Alterações salvas");
+        close();
+      };
+      $("#add").onclick = () => {
+        if (!editing) return;
+        let next;
+        if (editing.type === "root") {
+          data.modules.push({ name: "Novo módulo", units: [] });
+          next = { type: "module", mi: data.modules.length - 1 };
+        } else if (editing.type === "module") {
+          const a = data.modules[editing.mi].units;
+          a.push({ name: "Nova unidade curricular", hours: 0, courses: [] });
+          next = { type: "unit", mi: editing.mi, ui: a.length - 1 };
+        } else {
+          const a = data.modules[editing.mi].units[editing.ui].courses;
+          a.push({
+            name: "Novo curso Cisco",
+            hours: 0,
+            level: "Complementar",
+            description: "",
+            url: "",
+          });
+          next = {
+            type: "course",
+            mi: editing.mi,
+            ui: editing.ui,
+            ci: a.length - 1,
+          };
+        }
+        expanded.add(id(editing));
+        localStorage.setItem(KEY, JSON.stringify(data));
+        draw();
+        openEditor(next);
+        notify("Novo elemento criado");
+      };
+      $("#delete").onclick = () => {
+        if (!editing || editing.type === "root") return;
+        const x = item(editing);
+        if (!confirm(`Excluir “${x.name}” e todos os itens internos?`)) return;
+        if (editing.type === "module") data.modules.splice(editing.mi, 1);
+        else if (editing.type === "unit")
+          data.modules[editing.mi].units.splice(editing.ui, 1);
+        else
+          data.modules[editing.mi].units[editing.ui].courses.splice(
+            editing.ci,
+            1,
+          );
+        persist("Elemento excluído");
+        close();
+      };
+      function all(v) {
+        expanded = new Set(["r"]);
+        if (v)
+          data.modules.forEach((m, mi) => {
+            expanded.add(`m${mi}`);
+            m.units.forEach((u, ui) => expanded.add(`u${mi}-${ui}`));
+          });
+        draw();
+      }
+      function zoom(d) {
+        scale = Math.max(0.4, Math.min(1.6, scale + d));
+        draw();
+      }
+      $("#expand").onclick = () => all(true);
+      $("#collapse").onclick = () => all(false);
+      $("#minus").onclick = () => zoom(-0.1);
+      $("#plus").onclick = () => zoom(0.1);
+      $("#reset").onclick = () => {
+        scale = 1;
+        draw();
+      };
+      $("#edit-map").onclick = () => openEditor({ type: "root" });
+      $("#close").onclick = close;
+      $("#backdrop").onclick = close;
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") close();
+      });
+      $("#export").onclick = () => {
+        const blob = new Blob([JSON.stringify(data, null, 2)], {
+            type: "application/json",
+          }),
+          a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "mapa-curricular-cisco.json";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      };
+      $("#import").onclick = () => $("#file").click();
+      $("#file").onchange = async (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        try {
+          const x = JSON.parse(await f.text());
+          if (!valid(x)) throw Error();
+          data = x;
+          expanded = new Set(["r"]);
+          persist("Dados importados");
+        } catch {
+          alert("O arquivo selecionado não contém um mapa válido.");
+        }
+        e.target.value = "";
+      };
+      let drag;
+      vp.addEventListener("pointerdown", (e) => {
+        if (e.target.closest(".node")) return;
+        drag = [e.clientX, e.clientY, vp.scrollLeft, vp.scrollTop];
+        vp.setPointerCapture(e.pointerId);
+      });
+      vp.addEventListener("pointermove", (e) => {
+        if (drag) {
+          vp.scrollLeft = drag[2] + drag[0] - e.clientX;
+          vp.scrollTop = drag[3] + drag[1] - e.clientY;
+        }
+      });
+      vp.addEventListener("pointerup", () => (drag = null));
+      vp.addEventListener("pointercancel", () => (drag = null));
+      window.addEventListener("resize", lines);
+      draw();
+    </script>
+  </body>
+</html>

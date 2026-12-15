@@ -1,0 +1,17 @@
+{
+  "name": "mapas-senai-cisco",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npx vercel dev",
+    "check": "node --check app.js && node --check api/auth.js && node --check api/maps.js && node --check api/ppc.js && node --check scripts/seed-current-map.js",
+    "db:seed": "node --env-file=.env scripts/seed-current-map.js"
+  },
+  "dependencies": {
+    "mysql2": "^3.15.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -136,9 +136,64 @@ function courseNode(course, path, mi) {
   const n = document.createElement("div");
   n.className = "node course-node";
   n.style.cssText = nodeStyle(mi);
-  n.innerHTML = `<strong>${safe(course.name)}</strong><div class="meta">${safe(course.level || "Complementar")} aderência${course.hours ? ` · ${safe(course.hours)} h` : ""}</div>${course.description ? `<p>${safe(course.description)}</p>` : ""}${course.url ? `<a target="_blank" rel="noopener" href="${safe(course.url)}">Informações do curso ↗</a>` : ""}`;
+  n.innerHTML = `<strong>${safe(course.name)}</strong><div class="meta">${safe(course.level || "Complementar")} aderência${course.hours ? ` · ${safe(course.hours)} h` : ""}</div>${course.description ? `<button type="button" class="description-toggle" aria-expanded="false">Exibir descrição</button><div class="course-details" hidden><p>${safe(course.description)}</p></div>` : ""}${course.url ? `<a target="_blank" rel="noopener" href="${safe(course.url)}">Informações do curso ↗</a>` : ""}`;
+  const toggle = n.querySelector(".description-toggle");
+  if (toggle) {
+    toggle.onclick = () => {
+      const details = n.querySelector(".course-details");
+      const opening = details.hidden;
+      details.hidden = !opening;
+      toggle.setAttribute("aria-expanded", String(opening));
+      toggle.textContent = opening ? "Recolher descrição" : "Exibir descrição";
+      requestAnimationFrame(lines);
+    };
+  }
   editButton(n, path);
   return n;
+}
+
+function reusableCourses() {
+  const result = [];
+  const seen = new Set();
+  maps.forEach((map) =>
+    map.map_data.modules.forEach((module) =>
+      module.units.forEach((unit) =>
+        unit.courses.forEach((course) => {
+          const key = JSON.stringify([
+            course.name || "",
+            course.hours || 0,
+            course.level || "",
+            course.description || "",
+            course.url || "",
+          ]);
+          if (seen.has(key)) return;
+          seen.add(key);
+          result.push({
+            course,
+            source: `${map.name} · ${unit.name}`,
+          });
+        }),
+      ),
+    ),
+  );
+  return result.sort((a, b) =>
+    a.course.name.localeCompare(b.course.name, "pt-BR"),
+  );
+}
+
+function renderReusableCourses() {
+  const catalog = reusableCourses();
+  const select = $("#reuse-course");
+  select.replaceChildren(
+    ...catalog.map(
+      (entry, index) =>
+        new Option(`${entry.course.name} — ${entry.source}`, String(index)),
+    ),
+  );
+  $("#reuse-course-button").disabled = catalog.length === 0;
+  if (!catalog.length)
+    select.append(new Option("Nenhum curso Cisco cadastrado", ""));
+  return catalog;
 }
 function draw() {
   if (!current) return;
@@ -292,6 +347,8 @@ function openEditor(path) {
     $("#add-title").textContent = labels[0];
     $("#add-child").textContent = labels[1];
   }
+  $("#reuse-section").hidden = path.type !== "unit";
+  if (path.type === "unit") renderReusableCourses();
   openLayer("#editor");
   setTimeout(() => $("#field-name").focus(), 50);
 }
@@ -369,6 +426,19 @@ $("#add-child").onclick = (event) => {
   markDirty();
   draw();
   openEditor(next);
+};
+$("#reuse-course-button").onclick = () => {
+  if (!editing || editing.type !== "unit") return;
+  const catalog = reusableCourses();
+  const selected = catalog[Number($("#reuse-course").value)];
+  if (!selected) return notify("Nenhum curso disponível para reutilização.");
+  const copy = JSON.parse(JSON.stringify(selected.course));
+  current.map_data.modules[editing.mi].units[editing.ui].courses.push(copy);
+  expanded.add(nodeId(editing));
+  markDirty();
+  draw();
+  renderReusableCourses();
+  notify(`“${copy.name}” foi copiado para esta unidade curricular.`);
 };
 $("#delete-item").onclick = () => {
   if (!editing || editing.type === "root") return;

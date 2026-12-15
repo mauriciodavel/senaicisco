@@ -175,6 +175,16 @@ nav {
   font-size: 13px;
   line-height: 1.4;
 }
+.description-toggle {
+  margin-top: 10px;
+  padding: 5px 8px;
+  border-color: #d7deea;
+  font-size: 12px;
+  color: #405475;
+}
+.course-details[hidden] {
+  display: none;
+}
 .course-node a {
   font-size: 13px;
   color: var(--blue);
@@ -308,10 +318,30 @@ small {
   gap: 8px;
   flex-wrap: wrap;
 }
-#add-section {
+#add-section,
+#reuse-section {
   margin-top: 24px;
   padding-top: 18px;
   border-top: 1px solid var(--border);
+}
+#reuse-section h3 {
+  margin-bottom: 10px;
+}
+#reuse-section label {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 650;
+}
+#reuse-course {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 11px;
+  border: 1px solid #b9c3d6;
+  border-radius: 8px;
+  color: inherit;
+  background: #fff;
 }
 .error {
   min-height: 20px;

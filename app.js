@@ -82,6 +82,7 @@ function renderPicker() {
   select.replaceChildren(...maps.map((m) => new Option(m.name, m.id)));
   if (current) select.value = current.id;
   select.disabled = !maps.length;
+  $("#export-html").disabled = !current;
 }
 function setAdminUI() {
   const show = admin;
@@ -93,6 +94,7 @@ function setAdminUI() {
 function showEmpty(message = "Nenhum mapa cadastrado.") {
   $("#canvas").hidden = true;
   $("#empty").hidden = false;
+  $("#export-html").disabled = true;
   $("#empty").querySelector("h2").textContent = message;
   $("#summary").textContent = "";
 }
@@ -254,7 +256,67 @@ function render() {
   }
   $("#canvas").hidden = false;
   $("#empty").hidden = true;
+  $("#export-html").disabled = false;
   draw();
+}
+
+function exportedCourseHtml(map) {
+  const data = map.map_data;
+  const hours = Number(map.workload || data.hours || 0);
+  const totalUnits = data.modules.reduce((sum, module) => sum + module.units.length, 0);
+  const esc = (value = "") => String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+  const safeUrl = (value = "") => {
+    try {
+      const url = new URL(value);
+      return ["http:", "https:"].includes(url.protocol) ? esc(url.href) : "";
+    } catch {
+      return "";
+    }
+  };
+  const modules = data.modules.map((module, mi) => {
+    const moduleHours = module.units.reduce((sum, unit) => sum + Number(unit.hours || 0), 0);
+    const units = module.units.map((unit) => {
+      const courses = unit.courses.length
+        ? unit.courses.map((course) => {
+            const url = safeUrl(course.url);
+            return `<article class="course"><strong>${esc(course.name)}</strong><div class="meta">${esc(course.level || "Complementar")} aderência${course.hours ? ` · ${esc(course.hours)} h` : ""}</div>${course.description ? `<details><summary>Descrição</summary><p>${esc(course.description)}</p></details>` : ""}${url ? `<a href="${url}" target="_blank" rel="noopener noreferrer">Informações do curso ↗</a>` : ""}</article>`;
+          }).join("")
+        : '<p class="empty">Sem curso Cisco correlacionado.</p>';
+      return `<details class="unit" open><summary><span>${esc(unit.name)}</span><small>${esc(unit.hours || 0)} h · ${unit.courses.length} curso(s)</small></summary><div class="courses">${courses}</div></details>`;
+    }).join("");
+    return `<section class="module" style="--accent:${colors[mi % colors.length][1]};--tint:${colors[mi % colors.length][0]}"><details open><summary><span>${esc(module.name)}</span><small>${moduleHours} horas · ${module.units.length} UCs</small></summary><div class="units">${units || '<p class="empty">Nenhuma unidade curricular.</p>'}</div></details></section>`;
+  }).join("");
+  const title = esc(data.name || "Curso");
+  return `<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
+<style>
+:root{font:15px Inter,ui-sans-serif,system-ui,sans-serif;color:#23314b;background:#f5f7fb;--blue:#174ea6}*{box-sizing:border-box}body{margin:0}header{padding:28px clamp(18px,5vw,64px);color:#fff;background:#243e70}.eyebrow{font-size:11px;font-weight:750;letter-spacing:.12em;color:#bdd2fa}h1{margin:6px 0;font-size:clamp(24px,4vw,36px)}header p{margin:0;color:#dce7fa}.toolbar{position:sticky;top:0;z-index:2;display:flex;gap:8px;padding:10px clamp(18px,5vw,64px);border-bottom:1px solid #dbe1ec;background:#fff}button{cursor:pointer;padding:8px 12px;border:1px solid #c5cede;border-radius:8px;color:inherit;background:#fff}main{width:min(1100px,calc(100% - 32px));margin:28px auto 50px}.module{margin:18px 0;border:1px solid var(--accent);border-left:6px solid var(--accent);border-radius:14px;background:var(--tint);overflow:hidden}.module>details>summary{padding:18px 20px;font-size:18px}.units{display:grid;gap:14px;padding:0 18px 18px}.unit{border:1px solid #bdc9df;border-radius:12px;background:#fff}.unit>summary{padding:14px 16px}.courses{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;padding:0 14px 14px}.course{padding:14px;border:1px solid #dbe1ec;border-left:4px solid var(--accent);border-radius:10px;background:#fff}.course strong,summary span{display:block}.meta,summary small{display:block;margin-top:5px;font-size:12px;font-weight:400;opacity:.75}.course p{line-height:1.5;white-space:pre-wrap}.course details{margin:10px 0}.course a{color:var(--blue)}summary{cursor:pointer;font-weight:700}.empty{color:#667085}footer{padding:16px;text-align:center;color:#667085;border-top:1px solid #dbe1ec;background:#fff}@media print{.toolbar{display:none}body{background:#fff}.module,.unit,.course{break-inside:avoid}main{width:100%;margin:20px auto}}
+</style></head><body><header><div class="eyebrow">SENAI × CISCO NETWORKING ACADEMY</div><h1>${title}</h1><p>${hours} h · ${data.modules.length} módulos · ${totalUnits} unidades curriculares${data.institution ? ` · ${esc(data.institution)}` : ""}</p></header><nav class="toolbar"><button type="button" id="expand">Expandir tudo</button><button type="button" id="collapse">Recolher módulos</button><button type="button" onclick="print()">Imprimir</button></nav><main>${modules || '<p class="empty">Nenhum módulo cadastrado.</p>'}</main><footer>Documento exportado para consulta · ${esc(new Date().toLocaleDateString("pt-BR"))}</footer><script>document.getElementById("expand").onclick=()=>document.querySelectorAll("details").forEach(e=>e.open=true);document.getElementById("collapse").onclick=()=>document.querySelectorAll(".module>details").forEach(e=>e.open=false)<\/script></body></html>`;
+}
+
+function downloadCurrentCourse() {
+  if (!current) return;
+  const html = exportedCourseHtml(current);
+  const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+  const link = document.createElement("a");
+  const filename = (current.map_data.name || "curso")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/gi, "-")
+    .replace(/^-|-$/g, "")
+    .toLowerCase();
+  link.href = URL.createObjectURL(blob);
+  link.download = `${filename || "curso"}.html`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  notify("Arquivo HTML exportado.");
 }
 function lines() {
   if (!current) return;
@@ -538,6 +600,7 @@ $("#ppc").onclick = () =>
     "_blank",
     "noopener",
   );
+$("#export-html").onclick = downloadCurrentCourse;
 $("#edit-map").onclick = () => openEditor({ type: "root" });
 $("#login").onclick = () => {
   openLayer("#login-dialog");

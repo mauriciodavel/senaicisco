@@ -83,6 +83,7 @@ function renderPicker() {
   if (current) select.value = current.id;
   select.disabled = !maps.length;
   $("#export-html").disabled = !current;
+  $("#export-map-html").disabled = !current;
 }
 function setAdminUI() {
   const show = admin;
@@ -95,6 +96,7 @@ function showEmpty(message = "Nenhum mapa cadastrado.") {
   $("#canvas").hidden = true;
   $("#empty").hidden = false;
   $("#export-html").disabled = true;
+  $("#export-map-html").disabled = true;
   $("#empty").querySelector("h2").textContent = message;
   $("#summary").textContent = "";
 }
@@ -257,6 +259,7 @@ function render() {
   $("#canvas").hidden = false;
   $("#empty").hidden = true;
   $("#export-html").disabled = false;
+  $("#export-map-html").disabled = false;
   draw();
 }
 
@@ -317,6 +320,69 @@ function downloadCurrentCourse() {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   notify("Arquivo HTML exportado.");
+}
+
+function exportedMapHtml(map) {
+  const data = map.map_data;
+  const esc = (value = "") => String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+  const safeUrl = (value = "") => {
+    try {
+      const url = new URL(value);
+      return ["http:", "https:"].includes(url.protocol) ? esc(url.href) : "";
+    } catch {
+      return "";
+    }
+  };
+  const branch = (title, meta, className, children, style = "") =>
+    `<div class="branch"${style ? ` style="${style}"` : ""}><button type="button" class="node ${className}"><span class="toggle">−</span><strong>${esc(title)}</strong><span class="meta">${esc(meta)}</span></button><div class="children">${children}</div></div>`;
+  const courseNode = (course, mi) => {
+    const url = safeUrl(course.url);
+    return `<article class="node course" style="--tint:${colors[mi % colors.length][0]};--edge:${colors[mi % colors.length][1]}"><strong>${esc(course.name)}</strong><span class="meta">${esc(course.level || "Complementar")} aderência${course.hours ? ` · ${esc(course.hours)} h` : ""}</span>${course.description ? `<details><summary>Descrição</summary><p>${esc(course.description)}</p></details>` : ""}${url ? `<a href="${url}" target="_blank" rel="noopener noreferrer">Informações do curso ↗</a>` : ""}</article>`;
+  };
+  const modules = data.modules.map((module, mi) => {
+    const style = `--tint:${colors[mi % colors.length][0]};--edge:${colors[mi % colors.length][1]}`;
+    const units = module.units.map((unit) => {
+      const courses = unit.courses.length
+        ? unit.courses.map((course) => courseNode(course, mi)).join("")
+        : '<div class="node gap">Sem curso Cisco correlacionado.</div>';
+      return branch(unit.name, `${unit.hours || 0} h · ${unit.courses.length} curso(s)`, "unit", courses, style);
+    }).join("");
+    const moduleHours = module.units.reduce((sum, unit) => sum + Number(unit.hours || 0), 0);
+    return branch(module.name, `${moduleHours} horas · ${module.units.length} UCs`, "module", units || '<div class="node gap">Nenhuma unidade curricular.</div>', style);
+  }).join("");
+  const hours = Number(map.workload || data.hours || 0);
+  const root = branch(data.name, `${hours} horas · ${data.institution || ""}`, "root", modules || '<div class="node gap">Nenhum módulo cadastrado.</div>');
+  const title = esc(data.name || "Mapa curricular");
+  return `<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mapa · ${title}</title><style>
+:root{font:15px Inter,ui-sans-serif,system-ui,sans-serif;color:#23314b;background:#f5f7fb;--blue:#174ea6}*{box-sizing:border-box}body{margin:0;overflow:hidden}header{display:flex;align-items:center;gap:20px;height:86px;padding:14px 24px;border-bottom:1px solid #dbe1ec;background:#fff}header div:first-child{flex:1}.eyebrow{font-size:10px;font-weight:750;letter-spacing:.12em;color:#5270a4}h1{margin:4px 0;font-size:21px}header p{margin:0;color:#667085;font-size:13px}.tools{display:flex;gap:7px;flex-wrap:wrap}button{cursor:pointer;padding:8px 11px;border:1px solid #c5cede;border-radius:8px;color:inherit;background:#fff}#zoom{align-self:center;min-width:42px;text-align:center;font-size:12px}#viewport{height:calc(100vh - 86px);overflow:auto;cursor:grab;background-image:radial-gradient(#d5dbe7 1px,transparent 1px);background-size:20px 20px}#canvas{width:max-content;min-width:100%;min-height:100%;padding:50px;transform-origin:top left}.branch,#tree{display:flex;align-items:center;width:max-content}.branch{position:relative;gap:50px}.children{position:relative;display:flex;flex-direction:column;gap:18px}.children::before{content:"";position:absolute;left:-25px;top:25px;bottom:25px;border-left:2px solid #a3aec4}.children>article::before,.children>.branch::before,.children>.gap::before{content:"";position:absolute;left:-25px;top:50%;width:25px;border-top:2px solid #a3aec4}.node{position:relative;width:255px;padding:14px 16px;border:1px solid #bdc9df;border-radius:15px;background:#fff;box-shadow:0 3px 10px #24345512;text-align:left;white-space:normal}.node.root{width:245px;color:#fff;background:#243e70}.module,.unit{background:var(--tint);border-color:var(--edge)}.course{width:310px;border-left:5px solid var(--edge)}.node strong,.node .meta{display:block}.meta{margin-top:6px;font-size:12px;opacity:.78}.toggle{float:right}.course p{font-size:13px;line-height:1.4;white-space:pre-wrap}.course summary{cursor:pointer;margin-top:10px;font-size:12px}.course a{font-size:13px;color:var(--blue)}.gap{border-style:dashed;color:#667085}.children[hidden]{display:none}.branch:has(>.children[hidden])>.node .toggle{transform:rotate(-90deg)}@media(max-width:700px){header{height:auto;align-items:flex-start;flex-direction:column}.tools{width:100%}#viewport{height:calc(100vh - 145px)}}@media print{body{overflow:visible}header{height:auto}.tools{display:none}#viewport{height:auto;overflow:visible;background:none}#canvas{zoom:.55!important;padding:20px}}
+</style></head><body><header><div><span class="eyebrow">MAPA CURRICULAR · SENAI × CISCO</span><h1>${title}</h1><p>Arquivo para consulta, sem edição</p></div><div class="tools"><button id="expand">Expandir tudo</button><button id="collapse">Recolher tudo</button><button id="minus" aria-label="Diminuir zoom">−</button><button id="plus" aria-label="Aumentar zoom">+</button><span id="zoom">100%</span><button onclick="print()">Imprimir</button></div></header><main id="viewport"><div id="canvas"><div id="tree">${root}</div></div></main><script>
+const canvas=document.getElementById("canvas"),vp=document.getElementById("viewport"),zoom=document.getElementById("zoom");let scale=1,drag;function setScale(value){scale=Math.max(.4,Math.min(1.6,value));canvas.style.zoom=scale;zoom.textContent=Math.round(scale*100)+"%"}document.querySelectorAll(".branch>.node").forEach(node=>node.onclick=()=>{const box=node.nextElementSibling;box.hidden=!box.hidden});document.getElementById("expand").onclick=()=>document.querySelectorAll(".children").forEach(box=>box.hidden=false);document.getElementById("collapse").onclick=()=>document.querySelectorAll(".children").forEach((box,index)=>box.hidden=index>0);document.getElementById("minus").onclick=()=>setScale(scale-.1);document.getElementById("plus").onclick=()=>setScale(scale+.1);vp.onpointerdown=event=>{if(event.target.closest(".node"))return;drag=[event.clientX,event.clientY,vp.scrollLeft,vp.scrollTop];vp.setPointerCapture(event.pointerId)};vp.onpointermove=event=>{if(drag){vp.scrollLeft=drag[2]+drag[0]-event.clientX;vp.scrollTop=drag[3]+drag[1]-event.clientY}};vp.onpointerup=vp.onpointercancel=()=>drag=null
+<\/script></body></html>`;
+}
+
+function downloadCurrentMap() {
+  if (!current) return;
+  const blob = new Blob([exportedMapHtml(current)], { type: "text/html;charset=utf-8" });
+  const link = document.createElement("a");
+  const filename = (current.map_data.name || "mapa")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/gi, "-")
+    .replace(/^-|-$/g, "")
+    .toLowerCase();
+  link.href = URL.createObjectURL(blob);
+  link.download = `mapa-${filename || "curricular"}.html`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  notify("Mapa HTML exportado.");
 }
 function lines() {
   if (!current) return;
@@ -601,6 +667,7 @@ $("#ppc").onclick = () =>
     "noopener",
   );
 $("#export-html").onclick = downloadCurrentCourse;
+$("#export-map-html").onclick = downloadCurrentMap;
 $("#edit-map").onclick = () => openEditor({ type: "root" });
 $("#login").onclick = () => {
   openLayer("#login-dialog");
